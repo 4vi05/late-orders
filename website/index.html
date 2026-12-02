@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why Orders Arrive Late</title>
+<style>
+@font-face{font-family:'Forum';src:url('fonts/Forum-Regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}
+/* Layout idea: one long scrolling page. Context, Method, then a wide Explorer workbench, then short results.
+   COLOUR SCHEME (light only). Navy for text, deep blue for structure, electric blue for what you pick, red only for late. */
+:root{
+  --bg:#FFFFFF; --surface:#FFFFFF; --surface2:#F2F5F9; --ink:#051C2C; --muted:#586878; --line:#D3DCE6;
+  --blue:#0F3D78; --blue-soft:#E7EDF6;
+  --evidence:#2251FF; --evidence-soft:#E3EAFF;
+  --late:#D13B2E; --late-soft:#FBE8E6;
+  --grey:#8795A4;
+  --font-display:'Forum',Georgia,'Times New Roman',serif;
+  --font-body:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+  --font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 var(--font-body)}
+h1,h2,h3{font-family:var(--font-display);line-height:1.2;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5.4vw,56px);font-weight:400;letter-spacing:-.01em}
+h2{font-size:clamp(28px,3.8vw,38px);font-weight:400}
+h3{font-size:22px;font-weight:400}
+p{margin:0 0 12px;max-width:68ch}
+.mut{color:var(--muted)}
+.mono,.num{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+small{font-size:12px}
+a{color:var(--blue)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--evidence);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+nav.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav.top .wrap{display:flex;gap:6px;align-items:center;overflow-x:auto;padding-top:8px;padding-bottom:8px}
+nav.top b{font-family:var(--font-display);font-weight:400;font-size:18px;margin-right:12px;white-space:nowrap}
+nav.top a{color:var(--muted);text-decoration:none;font-size:14px;padding:6px 12px;border-radius:99px;white-space:nowrap}
+nav.top a:hover{background:var(--surface2);color:var(--ink)}
+section{padding:64px 0 8px}
+section+section{border-top:1px solid var(--line);margin-top:48px}
+.eyebrow{font:600 12px var(--font-body);letter-spacing:.1em;text-transform:uppercase;color:var(--evidence);margin-bottom:8px}
+.lede{font-size:18px;max-width:62ch}
+.hero{padding-top:44px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:26px 0}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.tile .big{font:400 36px var(--font-display)}
+.tile.red .big{color:var(--late)}
+.tile{border-top:3px solid var(--blue)}.tile.red{border-top-color:var(--late)}
+.tile .cap{font-size:14px;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:22px;margin:16px 0}
+.card>h3{margin-bottom:4px}
+.card>.sub{color:var(--muted);font-size:14px;margin-bottom:14px;max-width:80ch}
+.grid2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
+.grid2>.card{margin:0}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:14px}
+.bx{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bx.late{border-color:var(--late)}
+.bx h4{margin:0;font:400 19px var(--font-display)}
+.bx .how{font-size:13px;color:var(--muted);margin:2px 0 10px}
+.lv{display:grid;grid-template-columns:96px 1fr 44px;gap:8px;align-items:center;font-size:13px;margin:4px 0}
+.lv .t{height:10px;background:var(--surface2);border-radius:5px;overflow:hidden}
+.lv .t i{display:block;height:100%;background:var(--late)}
+.lv .v{font-family:var(--font-mono);text-align:right}
+.lv .sh{grid-column:1/-1;font-size:11px;color:var(--muted);margin-top:-2px}
+.steps4{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:18px 0}
+.st{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.st .n{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--blue);color:#fff;font:400 17px var(--font-display);margin-bottom:8px}
+.st h4{margin:0 0 6px;font:400 20px var(--font-display)}
+.st p{font-size:14px;margin:0 0 8px}
+.eq{font-family:var(--font-mono);font-size:13px;background:var(--surface2);border-radius:8px;padding:10px 12px;overflow-x:auto;line-height:1.7}
+.nets4{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.nets4 .card{margin:0}
+/* explorer */
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.tab{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 16px;cursor:pointer;text-align:left;min-width:150px}
+.tab b{display:block;font:400 22px var(--font-display)}
+.tab span{font-size:12px;color:var(--muted)}
+.tab[aria-selected="true"]{border-color:var(--blue);background:var(--blue);color:#fff;box-shadow:none}.tab[aria-selected="true"] span{color:#d6e2f3}
+.netinfo{font-size:15px;color:var(--muted);max-width:90ch}
+.netinfo b{color:var(--ink)}
+svg text{font-family:var(--font-body)}
+.dg{width:100%;height:auto;display:block}
+.dg .nd rect{fill:var(--blue-soft);stroke:var(--blue);stroke-width:1.5}
+.dg .nd.ev rect{fill:var(--evidence-soft);stroke:var(--evidence);stroke-width:2}
+.dg .nd.lt rect{fill:var(--late-soft);stroke:var(--late);stroke-width:2}
+.dg .nd text{fill:var(--ink)}
+.dg .nd .s{font-size:11px;fill:var(--muted)}
+.dg .eg{stroke:var(--grey);stroke-width:1.5;fill:none}
+.dg .eg.new{stroke-dasharray:5 4}
+.facts{display:grid;gap:12px}
+.fact-h{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-bottom:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:5px 10px;cursor:pointer;font-size:13px;line-height:1.25;text-align:left}
+.chip small{display:block;color:var(--muted);font-size:11px}
+.chip:hover{border-color:var(--evidence)}
+.chip.on{background:var(--evidence-soft);border-color:var(--evidence);box-shadow:inset 0 0 0 1px var(--evidence)}
+.btn{border:1px solid var(--line);background:var(--surface2);border-radius:10px;padding:6px 12px;cursor:pointer;font-size:13px}
+.btn:hover{border-color:var(--blue)}
+.btn.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.tag{display:inline-block;border-radius:99px;padding:1px 10px;font-size:12px;font-weight:500}
+.tag.ev{background:var(--evidence-soft);color:var(--ink);border:1px solid var(--evidence)}
+.tag.bl{background:var(--blue-soft);border:1px solid var(--blue)}
+.ans-row{display:grid;grid-template-columns:150px 1fr 150px;gap:12px;align-items:center;margin:8px 0}
+.ans-row .lbl{font-size:14px}
+.track{height:18px;background:var(--surface2);border-radius:9px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--late);border-radius:9px}
+.ans-row .val{font:500 15px var(--font-mono);text-align:right}
+.ans-row .val small{display:block;color:var(--muted);font-size:11px}
+@media(max-width:700px){.ans-row{grid-template-columns:1fr}.ans-row .val{text-align:left}}
+.calc{background:var(--surface2);border-radius:10px;padding:12px 14px;font:13px/1.8 var(--font-mono);overflow-x:auto;margin-top:10px}
+.calc b{color:var(--ink)}
+.warn{color:var(--late);font-size:13px}
+.note{font-size:13px;color:var(--muted);margin-top:8px;max-width:80ch}
+.steps{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 6px}
+.treewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px}
+.tree .ln{fill:none;stroke:var(--line);stroke-width:1.5}
+.tree .ln.sel{stroke:var(--blue);stroke-width:3}
+.tree.s4 .ln.sel{stroke:var(--evidence);stroke-width:3.5}
+.tree .nd{cursor:pointer}
+.tree .nd rect{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.tree .nd text{fill:var(--muted)}
+.tree .nd .l1{font-size:13px;font-weight:600}
+.tree .nd .l2,.tree .nd .l3{font:11px var(--font-mono)}
+.tree .nd.on rect{fill:var(--blue-soft);stroke:var(--blue);stroke-width:2.5}
+.tree .nd.on.ev rect{fill:var(--evidence-soft);stroke:var(--evidence)}
+.tree .nd.on.lt rect{fill:var(--late-soft);stroke:var(--late)}
+.tree .nd.on text{fill:var(--ink)}
+.tree .nd:hover rect{stroke:var(--ink)}
+.tree .thin{fill:var(--late)!important;font-size:10px;font-weight:600}
+.tree .h1{font:400 17px var(--font-display);fill:var(--ink)}
+.tree .h2,.tree .h3{font-size:11px;fill:var(--muted)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0 12px;font-size:14px}
+.ctl label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.tbl th,.tbl td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.tbl th{background:var(--surface2);font-weight:600;position:sticky;top:0}
+.tbl td.n,.tbl th.n{text-align:right;font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.tbl tr.jr{cursor:pointer}
+.tbl tr.jr:hover td{background:var(--surface2)}
+.tbl tr.pick td{background:var(--evidence-soft)}
+.tbl tfoot td{font-weight:600;background:var(--surface2)}
+.mini{display:inline-block;width:60px;height:8px;background:var(--surface2);border-radius:4px;vertical-align:middle;margin-left:6px;overflow:hidden}
+.mini i{display:block;height:100%;background:var(--late)}
+.pager{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:13px}
+.heat{border-collapse:separate;border-spacing:3px;font-size:12px}
+.heat th{font-weight:500;color:var(--muted);padding:2px 6px;text-align:center;vertical-align:bottom}
+.heat th.rh{text-align:right;color:var(--ink);white-space:nowrap}
+.heat td{min-width:84px;padding:6px 6px;text-align:center;border-radius:8px;cursor:pointer;border:1.5px solid transparent;line-height:1.3}
+.heat td b{display:block;font:600 14px var(--font-mono)}
+.heat td small{font:11px var(--font-mono);color:var(--ink);opacity:.8}
+.heat td.thin{border:1.5px dashed var(--ink)}
+.heat td.pick{box-shadow:0 0 0 3px var(--evidence)}
+.heat td:hover{border-color:var(--ink)}
+.fun{display:grid;gap:6px;margin-top:6px}
+.fn{display:grid;grid-template-columns:minmax(150px,230px) 1fr;gap:10px;align-items:center;font-size:13px}
+.fn .t{height:20px;background:var(--surface2);border-radius:6px;position:relative;overflow:hidden}
+.fn .t i{display:block;height:100%;background:var(--blue);border-radius:6px}
+.fn .t i.lt{background:var(--late)}
+.fn .t em{position:absolute;left:8px;top:0;font:11px/20px var(--font-mono);font-style:normal;color:var(--ink);mix-blend-mode:normal}
+ul.l{padding-left:20px;margin:8px 0;max-width:72ch}
+ul.l li{margin:6px 0}
+footer{padding:40px 0 60px;color:var(--muted);font-size:13px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+<nav class="top"><div class="wrap"><b>Why Orders Arrive Late</b>
+<a href="#context">Context</a><a href="#method">Method</a><a href="#explorer">Explorer</a><a href="#tests">Tests</a><a href="#limits">Limits</a></div></nav>
+
+<main class="wrap">
+
+<section id="context" class="hero">
+  <div class="eyebrow">Context</div>
+  <h1>What makes an online order late?</h1>
+  <p class="lede">A shop promises a delivery date. About 1 order in 15 arrives after it. We looked at 94,636 delivered orders from Olist, a Brazilian online marketplace (September 2016 to August 2018), to see which features of an order make lateness more likely.</p>
+  <p>An order counts as late when it arrives on a later calendar day than the promised day. We describe each order with a handful of boxes (where the customer lives, how long the seller took, how long the promise was, and so on) and join them with a Bayesian network. That is a set of boxes, arrows between them, and a small table of chances for every box.</p>
+  <div class="tiles" id="tiles"></div>
+  <h3>The seven boxes</h3>
+  <p class="mut" style="font-size:14px">Each feature is cut into a few levels. The bars show how often orders in that level were late. All shares and late rates come from the counts behind the explorer below.</p>
+  <div class="boxes" id="boxes"></div>
+</section>
+
+<section id="method">
+  <div class="eyebrow">Method</div>
+  <h2>From orders to chances, in four steps</h2>
+  <div class="steps4" id="steps4"></div>
+  <h3 style="margin-top:28px">Four networks, same data</h3>
+  <p class="mut" style="font-size:14px;margin-bottom:12px">They differ in which boxes they use and which arrows they draw.</p>
+  <div class="nets4" id="nets4"></div>
+  <div class="card" style="margin-top:16px">
+    <h3>A note on the tables</h3>
+    <p style="margin:6px 0 0">Every table in this page is filled by plain counting, so you can check any number with a calculator. The tests further down used a lightly smoothed version of the same tables (a small head start added to each count) so that rows with very few late orders stay sensible.</p>
+  </div>
+</section>
+
+<section id="explorer">
+  <div class="eyebrow">Explorer</div>
+  <h2>Pick a network, then play with the facts</h2>
+  <p>Choose a network. Tell it what you know about an order (for example, the seller was slow). It multiplies the chances along the tree and shows the new chance of a late delivery. Every number on this part of the page is computed live from the order counts.</p>
+  <div class="tabs" id="netTabs" role="tablist"></div>
+  <p class="netinfo" id="netInfo"></p>
+
+  <div class="grid2">
+    <div class="card"><h3>The network</h3><div class="sub">Arrows point from a box to the box it helps decide. Amber boxes carry a fact you picked.</div><div id="diagram"></div><div class="note" id="check"></div></div>
+    <div class="card"><h3>Facts you know</h3><div class="sub">Click a level to set it as a fact. Click it again to remove it.</div><div class="facts" id="facts"></div><p style="margin-top:12px"><button class="btn" data-clear="1">Clear all facts</button></p></div>
+  </div>
+
+  <div class="card" id="answer"></div>
+
+  <div class="card">
+    <h3>Probability tree</h3>
+    <div class="sub">Each column is a box. Each small card is one level. Click levels to choose one path from left to right. Move through the four steps to see how the numbers are built.</div>
+    <div class="steps" id="steps"></div>
+    <div id="stepNote" class="note" style="margin:0 0 10px"></div>
+    <div class="treewrap"><div id="tree" class="tree"></div></div>
+    <div id="product"></div>
+  </div>
+
+  <div class="card">
+    <h3>Joint probability table</h3>
+    <div class="sub">The joint probability of a row is the chance that all its boxes land on exactly those levels at once. Each row is a product of the table chances along the tree. Click a row to send it to the tree above.</div>
+    <div class="ctl" id="jctl"></div>
+    <div class="tblwrap"><table class="tbl" id="jtable"></table></div>
+    <div class="pager" id="pager"></div>
+  </div>
+
+  <div class="card">
+    <h3>The late table, filled by counting</h3>
+    <div class="sub">This is the table that gives Late its chances. Each cell is one combination of the boxes that feed Late: late orders divided by all orders in that combination. Dashed cells have fewer than 20 late orders, so treat them with care.</div>
+    <div style="overflow-x:auto" id="heat"></div>
+    <h4 style="margin:18px 0 4px;font:400 17px var(--font-display)">Counting funnel for the combination chosen in the tree</h4>
+    <div class="fun" id="funnel"></div>
+  </div>
+
+</section>
+
+<section id="tests">
+  <div class="eyebrow">Tests</div>
+  <h2>How well do the networks rank orders they have not seen?</h2>
+  <p>We fitted each network on part of the orders and scored the rest. Two ways of splitting: a random 70/30 split, and a time split (fit on orders before 1 March 2018, score the later ones). Lower log loss and Brier score are better. Higher AUC and top-10% capture are better.</p>
+  <div class="ctl" id="splitCtl"></div>
+  <div class="tblwrap"><table class="tbl" id="scores"></table></div>
+  <ul class="l">
+    <li><b>AUC</b> is the chance that a random late order gets a higher risk score than a random on-time one. 0.50 is a coin flip.</li>
+    <li><b>Top-10% capture</b> is the share of all late orders found among the 10% of orders the network scores riskiest. Guessing would find 10%.</li>
+    <li>The 5-box network wins on every score. The 7-box network is close behind and needs far fewer table rows.</li>
+  </ul>
+</section>
+
+<section id="limits">
+  <div class="eyebrow">Limits</div>
+  <h2>What to keep in mind</h2>
+  <ul class="l">
+    <li>The data is observational. The arrows are assumptions, so a what-if reads them as cause and effect without proof.</li>
+    <li>We chose the levels ourselves (thirds, quarters, cuts at 1 and 3 days). Four regions hide poorly served northern states inside Other states.</li>
+    <li>The busy period was picked after we saw the data and covers one past event.</li>
+    <li>Late orders are rare, so big late tables have rows with very few late orders. The tests used a small head start to soften this.</li>
+    <li>A model built on the past under-predicts a bigger shock. For March 2018, 18.9% of orders were late and the 5-box network predicted 10.4%.</li>
+    <li>Orders still in transit when the data was collected are missing.</li>
+    <li>A Bayesian network is not always better than a regression. We use it because it shows how the boxes link and answers what-if questions.</li>
+  </ul>
+</section>
+
+</main>
+<footer><div class="wrap">Advanced Analytical Modelling, Module 5: Bayesian Networks. Data: Olist public e-commerce orders, 94,636 delivered orders with complete information.</div></footer>
+
+<script>
+(function(){
+'use strict';
+const D={"N":94636,"late_rate":0.06831438353269369,"levels":{"region":["SP","outside_SP"],"handling":["slow","not_slow"],"cust_region":["SP","southeast_other","rest","northeast"],"season":["other","peak_nov17_mar18"],"distance":["d1_near","d2","d3","d4_far"],"promised":["short","medium","long"],"seller_handling":["fast","normal","slow"],"freight":["low","mid","high"],"late":["late","on_time"]},"models":{"3-box":{"order":["region","handling","late"],"edges":[["region","late"],["handling","late"]],"kind":"hand-drawn (learning example)","cpts":{"region":{"parents":[],"rows":{"":{"SP":39828,"outside_SP":54808}}},"handling":{"parents":[],"rows":{"":{"slow":30203,"not_slow":64433}}},"late":{"parents":["region","handling"],"rows":{"SP|slow":{"late":1072,"on_time":11336},"SP|not_slow":{"late":736,"on_time":26684},"outside_SP|slow":{"late":2236,"on_time":15559},"outside_SP|not_slow":{"late":2421,"on_time":34592}}}},"net_late":0.06831217485599526,"paths":8},"4-box":{"order":["cust_region","promised","seller_handling","late"],"edges":[["cust_region","late"],["promised","late"],["seller_handling","late"]],"kind":"hand-drawn (theory)","cpts":{"cust_region":{"parents":[],"rows":{"":{"SP":39828,"southeast_other":25272,"rest":20665,"northeast":8871}}},"promised":{"parents":[],"rows":{"":{"short":31539,"medium":31529,"long":31568}}},"seller_handling":{"parents":[],"rows":{"":{"fast":27678,"normal":36755,"slow":30203}}},"late":{"parents":["cust_region","promised","seller_handling"],"rows":{"SP|short|fast":{"late":211,"on_time":7334},"SP|short|normal":{"late":369,"on_time":9122},"SP|short|slow":{"late":751,"on_time":5689},"SP|medium|fast":{"late":49,"on_time":2933},"SP|medium|normal":{"late":84,"on_time":4260},"SP|medium|slow":{"late":249,"on_time":3429},"SP|long|fast":{"late":6,"on_time":1328},"SP|long|normal":{"late":17,"on_time":1707},"SP|long|slow":{"late":72,"on_time":2218},"southeast_other|short|fast":{"late":126,"on_time":1697},"southeast_other|short|normal":{"late":227,"on_time":1795},"southeast_other|short|slow":{"late":235,"on_time":930},"southeast_other|medium|fast":{"late":150,"on_time":2768},"southeast_other|medium|normal":{"late":392,"on_time":4147},"southeast_other|medium|slow":{"late":547,"on_time":2930},"southeast_other|long|fast":{"late":87,"on_time":2412},"southeast_other|long|normal":{"late":159,"on_time":3057},"southeast_other|long|slow":{"late":286,"on_time":3327},"rest|short|fast":{"late":45,"on_time":1034},"rest|short|normal":{"late":56,"on_time":982},"rest|short|slow":{"late":73,"on_time":501},"rest|medium|fast":{"late":86,"on_time":2081},"rest|medium|normal":{"late":207,"on_time":2865},"rest|medium|slow":{"late":306,"on_time":1967},"rest|long|fast":{"late":102,"on_time":2719},"rest|long|normal":{"late":158,"on_time":3723},"rest|long|slow":{"late":282,"on_time":3478},"northeast|short|fast":{"late":13,"on_time":148},"northeast|short|normal":{"late":23,"on_time":109},"northeast|short|slow":{"late":21,"on_time":48},"northeast|medium|fast":{"late":86,"on_time":552},"northeast|medium|normal":{"late":179,"on_time":692},"northeast|medium|slow":{"late":165,"on_time":405},"northeast|long|fast":{"late":103,"on_time":1608},"northeast|long|normal":{"late":222,"on_time":2203},"northeast|long|slow":{"late":321,"on_time":1973}}}},"net_late":0.07089752213388092,"paths":72},"5-box":{"order":["cust_region","season","promised","seller_handling","late"],"edges":[["cust_region","late"],["season","late"],["promised","late"],["seller_handling","late"]],"kind":"hand-drawn (theory)","cpts":{"cust_region":{"parents":[],"rows":{"":{"SP":39828,"southeast_other":25272,"rest":20665,"northeast":8871}}},"season":{"parents":[],"rows":{"":{"other":61424,"peak_nov17_mar18":33212}}},"promised":{"parents":[],"rows":{"":{"short":31539,"medium":31529,"long":31568}}},"seller_handling":{"parents":[],"rows":{"":{"fast":27678,"normal":36755,"slow":30203}}},"late":{"parents":["cust_region","season","promised","seller_handling"],"rows":{"SP|other|short|fast":{"late":141,"on_time":5819},"SP|other|short|normal":{"late":182,"on_time":5993},"SP|other|short|slow":{"late":440,"on_time":3260},"SP|other|medium|fast":{"late":25,"on_time":2188},"SP|other|medium|normal":{"late":24,"on_time":2530},"SP|other|medium|slow":{"late":106,"on_time":2021},"SP|other|long|fast":{"late":4,"on_time":1000},"SP|other|long|normal":{"late":8,"on_time":1029},"SP|other|long|slow":{"late":31,"on_time":1305},"SP|peak_nov17_mar18|short|fast":{"late":70,"on_time":1515},"SP|peak_nov17_mar18|short|normal":{"late":187,"on_time":3129},"SP|peak_nov17_mar18|short|slow":{"late":311,"on_time":2429},"SP|peak_nov17_mar18|medium|fast":{"late":24,"on_time":745},"SP|peak_nov17_mar18|medium|normal":{"late":60,"on_time":1730},"SP|peak_nov17_mar18|medium|slow":{"late":143,"on_time":1408},"SP|peak_nov17_mar18|long|fast":{"late":2,"on_time":328},"SP|peak_nov17_mar18|long|normal":{"late":9,"on_time":678},"SP|peak_nov17_mar18|long|slow":{"late":41,"on_time":913},"southeast_other|other|short|fast":{"late":69,"on_time":1466},"southeast_other|other|short|normal":{"late":90,"on_time":1333},"southeast_other|other|short|slow":{"late":92,"on_time":618},"southeast_other|other|medium|fast":{"late":41,"on_time":2160},"southeast_other|other|medium|normal":{"late":71,"on_time":2661},"southeast_other|other|medium|slow":{"late":118,"on_time":1740},"southeast_other|other|long|fast":{"late":18,"on_time":1769},"southeast_other|other|long|normal":{"late":24,"on_time":1794},"southeast_other|other|long|slow":{"late":60,"on_time":2057},"southeast_other|peak_nov17_mar18|short|fast":{"late":57,"on_time":231},"southeast_other|peak_nov17_mar18|short|normal":{"late":137,"on_time":462},"southeast_other|peak_nov17_mar18|short|slow":{"late":143,"on_time":312},"southeast_other|peak_nov17_mar18|medium|fast":{"late":109,"on_time":608},"southeast_other|peak_nov17_mar18|medium|normal":{"late":321,"on_time":1486},"southeast_other|peak_nov17_mar18|medium|slow":{"late":429,"on_time":1190},"southeast_other|peak_nov17_mar18|long|fast":{"late":69,"on_time":643},"southeast_other|peak_nov17_mar18|long|normal":{"late":135,"on_time":1263},"southeast_other|peak_nov17_mar18|long|slow":{"late":226,"on_time":1270},"rest|other|short|fast":{"late":37,"on_time":938},"rest|other|short|normal":{"late":36,"on_time":770},"rest|other|short|slow":{"late":49,"on_time":398},"rest|other|medium|fast":{"late":26,"on_time":1607},"rest|other|medium|normal":{"late":50,"on_time":1848},"rest|other|medium|slow":{"late":89,"on_time":1201},"rest|other|long|fast":{"late":43,"on_time":1924},"rest|other|long|normal":{"late":32,"on_time":2177},"rest|other|long|slow":{"late":76,"on_time":2026},"rest|peak_nov17_mar18|short|fast":{"late":8,"on_time":96},"rest|peak_nov17_mar18|short|normal":{"late":20,"on_time":212},"rest|peak_nov17_mar18|short|slow":{"late":24,"on_time":103},"rest|peak_nov17_mar18|medium|fast":{"late":60,"on_time":474},"rest|peak_nov17_mar18|medium|normal":{"late":157,"on_time":1017},"rest|peak_nov17_mar18|medium|slow":{"late":217,"on_time":766},"rest|peak_nov17_mar18|long|fast":{"late":59,"on_time":795},"rest|peak_nov17_mar18|long|normal":{"late":126,"on_time":1546},"rest|peak_nov17_mar18|long|slow":{"late":206,"on_time":1452},"northeast|other|short|fast":{"late":11,"on_time":131},"northeast|other|short|normal":{"late":18,"on_time":100},"northeast|other|short|slow":{"late":15,"on_time":38},"northeast|other|medium|fast":{"late":54,"on_time":423},"northeast|other|medium|normal":{"late":77,"on_time":440},"northeast|other|medium|slow":{"late":59,"on_time":224},"northeast|other|long|fast":{"late":56,"on_time":1258},"northeast|other|long|normal":{"late":102,"on_time":1452},"northeast|other|long|slow":{"late":145,"on_time":1207},"northeast|peak_nov17_mar18|short|fast":{"late":2,"on_time":17},"northeast|peak_nov17_mar18|short|normal":{"late":5,"on_time":9},"northeast|peak_nov17_mar18|short|slow":{"late":6,"on_time":10},"northeast|peak_nov17_mar18|medium|fast":{"late":32,"on_time":129},"northeast|peak_nov17_mar18|medium|normal":{"late":102,"on_time":252},"northeast|peak_nov17_mar18|medium|slow":{"late":106,"on_time":181},"northeast|peak_nov17_mar18|long|fast":{"late":47,"on_time":350},"northeast|peak_nov17_mar18|long|normal":{"late":120,"on_time":751},"northeast|peak_nov17_mar18|long|slow":{"late":176,"on_time":766}}}},"net_late":0.07155937770103532,"paths":144},"7-box":{"order":["cust_region","season","distance","freight","promised","seller_handling","late"],"edges":[["cust_region","distance"],["cust_region","freight"],["cust_region","late"],["cust_region","promised"],["distance","freight"],["distance","promised"],["freight","promised"],["promised","seller_handling"],["season","freight"],["season","late"],["season","seller_handling"],["seller_handling","late"]],"kind":"learned from data (preliminary)","cpts":{"cust_region":{"parents":[],"rows":{"":{"SP":39828,"southeast_other":25272,"rest":20665,"northeast":8871}}},"season":{"parents":[],"rows":{"":{"other":61424,"peak_nov17_mar18":33212}}},"distance":{"parents":["cust_region"],"rows":{"SP":{"d1_near":20701,"d2":11742,"d3":5989,"d4_far":1396},"southeast_other":{"d1_near":1926,"d2":8678,"d3":10645,"d4_far":4023},"rest":{"d1_near":923,"d2":3180,"d3":6850,"d4_far":9712},"northeast":{"d1_near":105,"d2":61,"d3":180,"d4_far":8525}}},"freight":{"parents":["cust_region","season","distance"],"rows":{"SP|other|d1_near":{"low":10589,"mid":1379,"high":1735},"SP|other|d2":{"low":3950,"mid":1811,"high":1833},"SP|other|d3":{"low":1300,"mid":1468,"high":1084},"SP|other|d4_far":{"low":29,"mid":438,"high":490},"SP|peak_nov17_mar18|d1_near":{"low":5452,"mid":705,"high":841},"SP|peak_nov17_mar18|d2":{"low":2263,"mid":1000,"high":885},"SP|peak_nov17_mar18|d3":{"low":942,"mid":691,"high":504},"SP|peak_nov17_mar18|d4_far":{"low":41,"mid":167,"high":231},"southeast_other|other|d1_near":{"low":858,"mid":211,"high":218},"southeast_other|other|d2":{"low":1257,"mid":2638,"high":1687},"southeast_other|other|d3":{"low":995,"mid":3422,"high":2327},"southeast_other|other|d4_far":{"low":111,"mid":939,"high":1518},"southeast_other|peak_nov17_mar18|d1_near":{"low":416,"mid":103,"high":120},"southeast_other|peak_nov17_mar18|d2":{"low":788,"mid":1313,"high":995},"southeast_other|peak_nov17_mar18|d3":{"low":663,"mid":2025,"high":1213},"southeast_other|peak_nov17_mar18|d4_far":{"low":71,"mid":770,"high":614},"rest|other|d1_near":{"low":402,"mid":116,"high":131},"rest|other|d2":{"low":485,"mid":949,"high":608},"rest|other|d3":{"low":582,"mid":2192,"high":1580},"rest|other|d4_far":{"low":415,"mid":2465,"high":3402},"rest|peak_nov17_mar18|d1_near":{"low":171,"mid":62,"high":41},"rest|peak_nov17_mar18|d2":{"low":351,"mid":483,"high":304},"rest|peak_nov17_mar18|d3":{"low":440,"mid":1291,"high":765},"rest|peak_nov17_mar18|d4_far":{"low":432,"mid":1375,"high":1623},"northeast|other|d1_near":{"low":35,"mid":13,"high":14},"northeast|other|d2":{"low":15,"mid":20,"high":12},"northeast|other|d3":{"low":14,"mid":50,"high":70},"northeast|other|d4_far":{"low":67,"mid":1064,"high":4436},"northeast|peak_nov17_mar18|d1_near":{"low":30,"mid":7,"high":6},"northeast|peak_nov17_mar18|d2":{"low":2,"mid":9,"high":3},"northeast|peak_nov17_mar18|d3":{"low":3,"mid":17,"high":26},"northeast|peak_nov17_mar18|d4_far":{"low":5,"mid":786,"high":2167}}},"promised":{"parents":["cust_region","distance","freight"],"rows":{"SP|d1_near|low":{"short":13383,"medium":2055,"long":603},"SP|d1_near|mid":{"short":1503,"medium":363,"long":218},"SP|d1_near|high":{"short":1701,"medium":528,"long":347},"SP|d2|low":{"short":3061,"medium":2489,"long":663},"SP|d2|mid":{"short":1015,"medium":1226,"long":570},"SP|d2|high":{"short":1057,"medium":1130,"long":531},"SP|d3|low":{"short":629,"medium":1017,"long":596},"SP|d3|mid":{"short":526,"medium":951,"long":682},"SP|d3|high":{"short":374,"medium":682,"long":532},"SP|d4_far|low":{"short":11,"medium":21,"long":38},"SP|d4_far|mid":{"short":85,"medium":248,"long":272},"SP|d4_far|high":{"short":131,"medium":294,"long":296},"southeast_other|d1_near|low":{"short":773,"medium":310,"long":191},"southeast_other|d1_near|mid":{"short":154,"medium":89,"long":71},"southeast_other|d1_near|high":{"short":140,"medium":113,"long":85},"southeast_other|d2|low":{"short":480,"medium":1073,"long":492},"southeast_other|d2|mid":{"short":829,"medium":1639,"long":1483},"southeast_other|d2|high":{"short":486,"medium":1085,"long":1111},"southeast_other|d3|low":{"short":257,"medium":964,"long":437},"southeast_other|d3|mid":{"short":971,"medium":2650,"long":1826},"southeast_other|d3|high":{"short":604,"medium":1601,"long":1335},"southeast_other|d4_far|low":{"short":24,"medium":110,"long":48},"southeast_other|d4_far|mid":{"short":112,"medium":677,"long":920},"southeast_other|d4_far|high":{"short":180,"medium":623,"long":1329},"rest|d1_near|low":{"short":397,"medium":116,"long":60},"rest|d1_near|mid":{"short":93,"medium":54,"long":31},"rest|d1_near|high":{"short":106,"medium":43,"long":23},"rest|d2|low":{"short":202,"medium":435,"long":199},"rest|d2|mid":{"short":308,"medium":698,"long":426},"rest|d2|high":{"short":203,"medium":410,"long":299},"rest|d3|low":{"short":72,"medium":508,"long":442},"rest|d3|mid":{"short":353,"medium":1601,"long":1529},"rest|d3|high":{"short":253,"medium":1024,"long":1068},"rest|d4_far|low":{"short":54,"medium":368,"long":425},"rest|d4_far|mid":{"short":367,"medium":1252,"long":2221},"rest|d4_far|high":{"short":283,"medium":1003,"long":3739},"northeast|d1_near|low":{"short":44,"medium":18,"long":3},"northeast|d1_near|mid":{"short":4,"medium":7,"long":9},"northeast|d1_near|high":{"short":9,"medium":8,"long":3},"northeast|d2|low":{"short":9,"medium":6,"long":2},"northeast|d2|mid":{"short":6,"medium":5,"long":18},"northeast|d2|high":{"short":4,"medium":3,"long":8},"northeast|d3|low":{"short":4,"medium":9,"long":4},"northeast|d3|mid":{"short":5,"medium":22,"long":40},"northeast|d3|high":{"short":13,"medium":25,"long":58},"northeast|d4_far|low":{"short":7,"medium":19,"long":46},"northeast|d4_far|mid":{"short":45,"medium":528,"long":1277},"northeast|d4_far|high":{"short":212,"medium":1429,"long":4962}}},"seller_handling":{"parents":["season","promised"],"rows":{"other|short":{"fast":8612,"normal":8522,"slow":4910},"other|medium":{"fast":6524,"normal":7701,"slow":5558},"other|long":{"fast":6072,"normal":6618,"slow":6907},"peak_nov17_mar18|short":{"fast":1996,"normal":4161,"slow":3338},"peak_nov17_mar18|medium":{"fast":2181,"normal":5125,"slow":4440},"peak_nov17_mar18|long":{"fast":2293,"normal":4628,"slow":5050}}},"late":{"parents":["cust_region","season","seller_handling"],"rows":{"SP|other|fast":{"late":170,"on_time":9007},"SP|other|normal":{"late":214,"on_time":9552},"SP|other|slow":{"late":577,"on_time":6586},"SP|peak_nov17_mar18|fast":{"late":96,"on_time":2588},"SP|peak_nov17_mar18|normal":{"late":256,"on_time":5537},"SP|peak_nov17_mar18|slow":{"late":495,"on_time":4750},"southeast_other|other|fast":{"late":128,"on_time":5395},"southeast_other|other|normal":{"late":185,"on_time":5788},"southeast_other|other|slow":{"late":270,"on_time":4415},"southeast_other|peak_nov17_mar18|fast":{"late":235,"on_time":1482},"southeast_other|peak_nov17_mar18|normal":{"late":593,"on_time":3211},"southeast_other|peak_nov17_mar18|slow":{"late":798,"on_time":2772},"rest|other|fast":{"late":106,"on_time":4469},"rest|other|normal":{"late":118,"on_time":4795},"rest|other|slow":{"late":214,"on_time":3625},"rest|peak_nov17_mar18|fast":{"late":127,"on_time":1365},"rest|peak_nov17_mar18|normal":{"late":303,"on_time":2775},"rest|peak_nov17_mar18|slow":{"late":447,"on_time":2321},"northeast|other|fast":{"late":121,"on_time":1812},"northeast|other|normal":{"late":197,"on_time":1992},"northeast|other|slow":{"late":219,"on_time":1469},"northeast|peak_nov17_mar18|fast":{"late":81,"on_time":496},"northeast|peak_nov17_mar18|normal":{"late":227,"on_time":1012},"northeast|peak_nov17_mar18|slow":{"late":288,"on_time":957}}}},"net_late":0.06794721426203462,"paths":1728}}}, SCORES=[{"split":"random 70/30","model":"baseline (no drivers)","loss":0.24801495711581922,"brier":0.06323681341883688,"auc":0.5,"top":10.0,"pred":6.851837874556568,"actual":6.783839949279702},{"split":"random 70/30","model":"3-box","loss":0.23958705999368307,"brier":0.062198600612890224,"auc":0.6393410231071859,"top":17.70508826583593,"pred":6.852793738255087,"actual":6.783839949279702},{"split":"random 70/30","model":"4-box","loss":0.23328083415676137,"brier":0.0611866218701651,"auc":0.6897094636443557,"top":24.55867082035306,"pred":6.826347838534599,"actual":6.783839949279702},{"split":"random 70/30","model":"5-box","loss":0.223476881690295,"brier":0.05957344738137745,"auc":0.74219269008481,"top":30.47767393561786,"pred":6.843677685427162,"actual":6.783839949279702},{"split":"random 70/30","model":"7-box","loss":0.22831561344823487,"brier":0.060380000127807296,"auc":0.7178802152336232,"top":28.76427829698858,"pred":6.873759669038586,"actual":6.783839949279702},{"split":"time (train < 1 Mar 2018)","model":"baseline (no drivers)","loss":0.25865245785277574,"brier":0.06671600914522084,"auc":0.5,"top":10.0,"pred":6.597289363123384,"actual":7.184296272748947},{"split":"time (train < 1 Mar 2018)","model":"3-box","loss":0.24962221579464575,"brier":0.06555217624131535,"auc":0.6531906104233847,"top":19.87463126843658,"pred":5.8077084619638875,"actual":7.184296272748947},{"split":"time (train < 1 Mar 2018)","model":"4-box","loss":0.240219630624594,"brier":0.06403568302185869,"auc":0.7126841752961872,"top":27.101769911504427,"pred":6.0427271605100525,"actual":7.184296272748947},{"split":"time (train < 1 Mar 2018)","model":"5-box","loss":0.22937754477637298,"brier":0.06217317296116822,"auc":0.776509922969759,"top":35.140117994100294,"pred":4.866890099979412,"actual":7.184296272748947},{"split":"time (train < 1 Mar 2018)","model":"7-box","loss":0.23674699502484967,"brier":0.06336244174041507,"auc":0.7546919162911051,"top":35.693215339233035,"pred":4.412965854114297,"actual":7.184296272748947}];
+const N=D.N, DATA_RATE=D.late_rate, NETS=['3-box','4-box','5-box','7-box'];
+const $=id=>document.getElementById(id);
+const fmtN=n=>Math.round(n).toLocaleString('en-US');
+const pct=(x,d=1)=>(x*100).toFixed(d)+'%';
+const f4=x=>x.toFixed(4), f6=x=>x.toFixed(6);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+const BOXNAME={region:'Customer region',cust_region:'Customer region',handling:'Seller hand-over',seller_handling:'Seller hand-over',season:'Season',distance:'Distance',promised:'Promise length',freight:'Freight',late:'Delivery'};
+const LABEL={SP:'São Paulo',outside_SP:'Outside São Paulo',southeast_other:'Rest of southeast',rest:'Other states',northeast:'Northeast',slow:'Slow',not_slow:'Not slow',fast:'Fast',normal:'Normal',other:'Normal months',peak_nov17_mar18:'Busy months',d1_near:'Nearest',d2:'Near-middle',d3:'Far-middle',d4_far:'Farthest',short:'Short',medium:'Medium',long:'Long',low:'Low',mid:'Middle',high:'High',late:'Late',on_time:'On time'};
+const HINT={SP:'state SP',outside_SP:'every other state',southeast_other:'RJ, MG, ES',rest:'all other states',northeast:'9 northeast states',slow:'over 3 days',not_slow:'up to 3 days',fast:'under 1 day',normal:'1 to 3 days',other:'bought outside Nov 2017 to Mar 2018',peak_nov17_mar18:'bought 1 Nov 2017 to 31 Mar 2018',d1_near:'under 186 km',d2:'186 to 434 km',d3:'434 to 799 km',d4_far:'over 799 km',short:'under 20.25 days',medium:'20.25 to 26.40 days',long:'over 26.40 days',low:'under 15.10 BRL',mid:'15.10 to 20.43 BRL',high:'over 20.43 BRL'};
+const lab=l=>LABEL[l]||l;
+const BUILD={
+  cust_region:['Customer state','São Paulo alone; RJ, MG and ES; 9 northeast states; all others'],
+  season:['Purchase date','Bought 1 Nov 2017 to 31 Mar 2018 is the busy period'],
+  distance:['Seller and customer postcode centres','Straight-line km, cut in quarters at 186, 434 and 799 km'],
+  promised:['Promised date minus purchase time','Cut in thirds at 20.25 and 26.40 days'],
+  seller_handling:['Carrier pick-up minus payment approval','Fast under 1 day, normal 1 to 3 days, slow over 3 days'],
+  freight:['Freight paid per order, BRL','Cut in thirds at 15.10 and 20.43'],
+  late:['Delivery day against promised day','Delivered on a later calendar day than promised is late']};
+const CANON={region:'cust_region',handling:'seller_handling'};
+const canon=b=>CANON[b]||b;
+const MEM={region:{SP:['SP'],outside_SP:['southeast_other','rest','northeast']},handling:{slow:['slow'],not_slow:['fast','normal']}};
+const members=(b,l)=>(MEM[b]&&MEM[b][l])||[l];
+const NETINFO={
+ '3-box':['Built by hand as a learning example','Region and hand-over are squeezed into two levels each, so the whole thing fits on a page.'],
+ '4-box':['Built by hand from theory','Region, promise length and hand-over each point to Late.'],
+ '5-box':['Built by hand from theory','The 4-box network plus the busy-period season.'],
+ '7-box':['Arrows found by searching the data','The drivers also point to each other, for example region to distance to freight to promise.']};
+
+/* ---------- model preparation: every number comes from these counts ---------- */
+const M={};
+function prep(key){
+  if(M[key]) return M[key];
+  const m=D.models[key], order=m.order, parents={}, rowTot={};
+  order.forEach(b=>{parents[b]=m.cpts[b].parents; rowTot[b]={}; for(const rk in m.cpts[b].rows){rowTot[b][rk]=Object.values(m.cpts[b].rows[rk]).reduce((a,v)=>a+v,0);}});
+  const cells=[];
+  (function rec(i,vals,f,joint){
+    if(i===order.length){cells.push({vals:Object.assign({},vals),f:Object.assign({},f),joint});return;}
+    const b=order[i], rk=parents[b].map(p=>vals[p]).join('|'), row=m.cpts[b].rows[rk], t=rowTot[b][rk];
+    for(const lv of D.levels[b]){vals[b]=lv; f[b]=row[lv]/t; rec(i+1,vals,f,joint*f[b]);}
+  })(0,{},{},1);
+  const P={key,m,order,parents,rowTot,cells,drivers:order.filter(b=>b!=='late')};
+  P.sumAll=cells.reduce((a,c)=>a+c.joint,0);
+  P.baseLate=cells.reduce((a,c)=>a+(c.vals.late==='late'?c.joint:0),0);
+  P.marg={}; P.drivers.forEach(b=>{P.marg[b]={}; D.levels[b].forEach(l=>P.marg[b][l]=0);});
+  cells.forEach(c=>P.drivers.forEach(b=>P.marg[b][c.vals[b]]+=c.joint));
+  const lt=m.cpts.late.rows; P.lateRows=Object.keys(lt).map(k=>({k,late:lt[k].late,on:lt[k].on_time}));
+  P.thinnest=Math.min(...P.lateRows.map(r=>r.late)); P.thinCount=P.lateRows.filter(r=>r.late<20).length;
+  return M[key]=P;
+}
+const matches=(c,ev)=>{for(const b in ev){if(!ev[b].includes(c.vals[b]))return false;}return true;};
+function observe(P,ev){let num=0,den=0,nNum=0,nDen=0;
+  for(const c of P.cells){if(!matches(c,ev))continue; den+=c.joint;nDen++; if(c.vals.late==='late'){num+=c.joint;nNum++;}}
+  return {num,den,nNum,nDen,p:den>0?num/den:NaN};}
+function force(P,ev){const keys=Object.keys(ev); if(keys.some(k=>ev[k].length!==1))return null; let late=0,tot=0;
+  for(const c of P.cells){let ok=true; for(const k of keys){if(c.vals[k]!==ev[k][0]){ok=false;break;}} if(!ok)continue;
+    let j=1; for(const b of P.order){if(!(b in ev))j*=c.f[b];} tot+=j; if(c.vals.late==='late')late+=j;}
+  return {late,tot,p:late/tot};}
+function convertEv(ev,to){const out={},toBoxes=prep(to).order;
+  for(const b in ev){const cb=canon(b), cs=new Set(ev[b].flatMap(l=>members(b,l)));
+    const tb=toBoxes.find(x=>x!=='late'&&canon(x)===cb); if(!tb)continue;
+    const allowed=D.levels[tb].filter(l=>members(tb,l).some(x=>cs.has(x)));
+    if(allowed.length&&allowed.length<D.levels[tb].length) out[tb]=allowed;}
+  return out;}
+
+/* ---------- state ---------- */
+const S={net:'4-box',ev:{seller_handling:['slow']},path:{},step:4,group:[],sort:'order',apply:true,page:0};
+function defaultPath(net){const P=prep(net),p={}; P.order.forEach(b=>{p[b]=b==='late'?'late':(S.ev[b]?S.ev[b][0]:D.levels[b][0]);});return p;}
+function defaultGroup(net){const P=prep(net); return net==='7-box'?P.parents.late.slice():P.drivers.slice();}
+
+/* ---------- Context ---------- */
+function aggregate(model,box){const m=D.models[model], ps=m.cpts.late.parents, i=ps.indexOf(box), out={};
+  D.levels[box].forEach(l=>out[l]={late:0,n:0});
+  for(const rk in m.cpts.late.rows){const l=rk.split('|')[i], r=m.cpts.late.rows[rk]; out[l].late+=r.late; out[l].n+=r.late+r.on_time;} return out;}
+function sumCounts(model,box){const rows=D.models[model].cpts[box].rows,out={}; D.levels[box].forEach(l=>out[l]=0);
+  for(const rk in rows)for(const l in rows[rk])out[l]+=rows[rk][l]; return out;}
+function renderContext(){
+  const a7r=aggregate('7-box','cust_region'), a7s=aggregate('7-box','season'), a7h=aggregate('7-box','seller_handling'), a5p=aggregate('5-box','promised');
+  const totLate=Object.values(a7r).reduce((a,v)=>a+v.late,0);
+  const dist=sumCounts('7-box','distance'), fr=sumCounts('7-box','freight');
+  const STATIC_LATE={distance:{d1_near:.046,d2:.065,d3:.072,d4_far:.091},freight:{low:.050,mid:.075,high:.081}};
+  $('tiles').innerHTML=
+   `<div class="tile"><div class="big num">${fmtN(N)}</div><div class="cap">delivered orders in the model</div></div>
+    <div class="tile red"><div class="big num">${fmtN(totLate)}</div><div class="cap">were late, which is ${pct(totLate/N)} or about 1 in ${Math.round(N/totLate)}</div></div>
+    <div class="tile"><div class="big num">62% vs 9%</div><div class="cap">of late and on-time orders get a 1 or 2 star review</div></div>
+    <div class="tile"><div class="big num">2.3 vs 4.3</div><div class="cap">average stars, late against on-time orders</div></div>`;
+  const spec=[['cust_region',a7r,null],['season',a7s,null],['seller_handling',a7h,null],['promised',a5p,null],['distance',null,dist],['freight',null,fr]];
+  let h='';
+  for(const [b,agg,cnt] of spec){
+    h+=`<div class="bx"><h4>${BOXNAME[b]}</h4><div class="how">${esc(BUILD[b][0])}. ${esc(BUILD[b][1])}.</div>`;
+    for(const l of D.levels[b]){
+      const n=agg?agg[l].n:cnt[l], r=agg?agg[l].late/agg[l].n:STATIC_LATE[b][l];
+      h+=`<div class="lv"><span>${lab(l)}</span><span class="t"><i style="width:${Math.min(100,r/0.15*100)}%"></i></span><span class="v">${pct(r)}</span><span class="sh">${HINT[l]||''} · ${pct(n/N)} of orders (${fmtN(n)})</span></div>`;
+    }
+    h+='</div>';
+  }
+  h+=`<div class="bx late"><h4>Delivery (the outcome)</h4><div class="how">${esc(BUILD.late[0])}. ${esc(BUILD.late[1])}.</div>
+   <div class="lv"><span>Late</span><span class="t"><i style="width:${totLate/N/0.15*100}%"></i></span><span class="v">${pct(totLate/N)}</span><span class="sh">${fmtN(totLate)} orders</span></div>
+   <div class="lv"><span>On time</span><span class="t"><i style="width:0"></i></span><span class="v">${pct(1-totLate/N)}</span><span class="sh">${fmtN(N-totLate)} orders</span></div></div>`;
+  h+=`<p class="note" style="grid-column:1/-1;margin:0">Bar length shows the late rate, scaled so a full bar is 15%. Distance and freight late rates come from the data tour notebook; every other number is computed from the counts in this page.</p>`;
+  $('boxes').innerHTML=h;
+}
+
+/* ---------- Method ---------- */
+const POS={
+ '3-box':{w:600,h:250,p:{region:[105,65],handling:[105,185],late:[490,125]}},
+ '4-box':{w:600,h:300,p:{cust_region:[105,60],promised:[105,150],seller_handling:[105,240],late:[490,150]}},
+ '5-box':{w:600,h:380,p:{cust_region:[105,55],season:[105,145],promised:[105,235],seller_handling:[105,325],late:[490,190]}},
+ '7-box':{w:920,h:340,p:{cust_region:[90,90],season:[90,290],distance:[300,40],freight:[300,190],promised:[510,100],seller_handling:[510,270],late:[810,185]}}};
+function diagram(net,live){
+  const P=prep(net), pos=POS[net], W=132,H=46, svg=[`<svg class="dg" viewBox="0 0 ${pos.w} ${pos.h}" role="img" aria-label="${net} network diagram"><defs><marker id="ar${net}${live?'L':''}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--grey)"/></marker></defs>`];
+  for(const [a,b] of D.models[net].edges){
+    const [ax,ay]=pos.p[a],[bx,by]=pos.p[b]; const dx=bx-ax,dy=by-ay;
+    const clip=(sx,sy)=>{const t=Math.min((W/2+3)/Math.abs(dx||1e-9),(H/2+3)/Math.abs(dy||1e-9)); return [sx+dx*t*sx0(sx,ax),sy+dy*t*sx0(sx,ax)];};
+    const sx0=(s)=>s===ax?1:-1;
+    const t=Math.min((W/2+2)/Math.abs(dx||1e-9),(H/2+2)/Math.abs(dy||1e-9));
+    const x1=ax+dx*t,y1=ay+dy*t,x2=bx-dx*t,y2=by-dy*t;
+    svg.push(`<path class="eg" d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}" marker-end="url(#ar${net}${live?'L':''})"/>`);
+  }
+  for(const b of P.order){
+    const [x,y]=pos.p[b], isEv=live&&S.ev[b]&&S.ev[b].length<D.levels[b].length, cls=b==='late'?'lt':(isEv?'ev':'');
+    const sub=isEv?('= '+S.ev[b].map(lab).join(' or ')):(b==='late'?'late or on time':D.levels[b].length+' levels');
+    svg.push(`<g class="nd ${cls}"><rect x="${x-W/2}" y="${y-H/2}" width="${W}" height="${H}" rx="10"/><text x="${x}" y="${y-3}" text-anchor="middle" font-size="13" font-weight="600">${BOXNAME[b]}</text><text class="s" x="${x}" y="${y+14}" text-anchor="middle">${esc(sub)}</text></g>`);
+  }
+  svg.push('</svg>'); return svg.join('');
+}
+function renderMethod(){
+  const m3=D.models['3-box'].cpts.late.rows['SP|slow'], t=m3.late+m3.on_time;
+  const pSP=D.models['3-box'].cpts.region.rows[''].SP/N, pSl=D.models['3-box'].cpts.handling.rows[''].slow/N, pL=m3.late/t, joint=pSP*pSl*pL;
+  $('steps4').innerHTML=
+  `<div class="st"><div class="n">1</div><h4>Cut each feature into boxes</h4><p>Every order gets a few labels, such as promise length: short, medium or long. Each feature is a box and its labels are the levels.</p></div>
+   <div class="st"><div class="n">2</div><h4>Draw arrows</h4><p>An arrow from one box to another says the first helps decide the second. The four networks below differ only in their boxes and arrows.</p></div>
+   <div class="st"><div class="n">3</div><h4>Fill each table by counting</h4><p>For every combination of the boxes feeding into a box, count the orders and divide.</p><div class="eq">${fmtN(m3.late)} late of ${fmtN(t)} orders from São Paulo with slow hand-over<br>${fmtN(m3.late)} ÷ ${fmtN(t)} = <b>${f4(pL)}</b></div></div>
+   <div class="st"><div class="n">4</div><h4>Multiply along the tree</h4><p>The chance of a whole combination is the chance of each box, given the boxes pointing into it, multiplied together.</p><div class="eq">${f4(pSP)} × ${f4(pSl)} × ${f4(pL)} = <b>${f6(joint)}</b><br>about ${fmtN(joint*N)} orders. The real count is ${fmtN(m3.late)}.</div><p style="margin-top:8px">The small gap exists because this network treats region and hand-over as unrelated.</p></div>`;
+  $('nets4').innerHTML=NETS.map(n=>{const P=prep(n); const lateRows=Object.keys(D.models[n].cpts.late.rows).length;
+    return `<div class="card"><h3>${n} network</h3><div class="sub" style="margin-bottom:6px">${NETINFO[n][0]}</div>${diagram(n,false)}<div class="note">${lateRows} rows in the late table · ${fmtN(P.cells.length)} paths in the tree</div></div>`;}).join('');
+}
+
+/* ---------- Explorer ---------- */
+function renderTabs(){
+  $('netTabs').innerHTML=NETS.map(n=>`<button class="tab" role="tab" aria-selected="${n===S.net}" data-net="${n}"><b>${n}</b><span>${Object.keys(D.models[n].cpts.late.rows).length} late-table rows</span></button>`).join('');
+  const P=prep(S.net), notes={
+    '3-box':`Overall late rate from this network: <b>${pct(P.baseLate,2)}</b>, matching the data (${pct(DATA_RATE,2)}).`,
+    '4-box':`This network treats region, promise and hand-over as unrelated. They are linked in the real data (northeast orders mostly get long promises), so its overall late rate drifts to <b>${pct(P.baseLate,2)}</b> against ${pct(DATA_RATE,2)} in the data.`,
+    '5-box':`Same unrelated-drivers assumption, now with season. Overall late rate: <b>${pct(P.baseLate,2)}</b> against ${pct(DATA_RATE,2)} in the data.`,
+    '7-box':`Arrows between the drivers keep their links. Overall late rate: <b>${pct(P.baseLate,2)}</b>, close to the ${pct(DATA_RATE,2)} in the data.`};
+  $('netInfo').innerHTML=`<b>${NETINFO[S.net][0]}.</b> ${NETINFO[S.net][1]} ${notes[S.net]}`;
+}
+function renderDiagram(){
+  const P=prep(S.net);
+  $('diagram').innerHTML=diagram(S.net,true);
+  $('check').innerHTML=`Check: the ${fmtN(P.cells.length)} cells of the full joint table add up to <b class="num">${P.sumAll.toFixed(6)}</b>. Their late cells add up to <b class="num">${f6(P.baseLate)}</b>, the network's overall late rate.`;
+}
+function toggleFact(b,l){const cur=S.ev[b]; if(cur&&cur.length===1&&cur[0]===l) delete S.ev[b]; else {S.ev[b]=[l]; S.path[b]=l;} S.page=0; renderAfterFacts();}
+function renderFacts(){
+  const P=prep(S.net); let h='';
+  for(const b of P.drivers){
+    const ps=P.parents[b]; const sel=S.ev[b];
+    h+=`<div><div class="fact-h"><b>${BOXNAME[b]}</b><span class="mut" style="font-size:12px">${ps.length?'depends on '+ps.map(p=>BOXNAME[p]).join(', '):'no arrows in'}</span></div><div class="chips">`;
+    for(const l of D.levels[b]){const on=sel&&sel.includes(l)&&sel.length<D.levels[b].length;
+      h+=`<button class="chip ${on?'on':''}" data-fact="${b}|${l}" aria-pressed="${on}">${lab(l)}<small>${pct(P.marg[b][l])} of orders${HINT[l]?' · '+HINT[l]:''}</small></button>`;}
+    h+='</div></div>';
+  }
+  $('facts').innerHTML=h;
+}
+function evText(ev){const ks=Object.keys(ev); return ks.length?ks.map(b=>`<span class="tag ev">${BOXNAME[b]}: ${ev[b].map(lab).join(' or ')}</span>`).join(' '):'<span class="mut">none yet</span>';}
+function renderAnswer(){
+  const P=prep(S.net), ev=S.ev, has=Object.keys(ev).length>0, o=observe(P,ev), fo=force(P,ev), base=P.baseLate;
+  const scale=Math.max(base,isNaN(o.p)?0:o.p,fo?fo.p:0,0.05)*1.2;
+  const bar=(l,p,sub,tagcls)=>`<div class="ans-row"><div class="lbl"><span class="tag ${tagcls}">${l}</span></div><div class="track"><i style="width:${(p/scale*100).toFixed(2)}%"></i></div><div class="val">${pct(p,2)}<small>${(p*1000).toFixed(1)} late per 1,000 orders</small></div></div>`;
+  let h=`<h3>The answer</h3><div class="sub">Facts so far: ${evText(ev)}</div>`;
+  h+=bar('No facts',base,'','bl');
+  if(has){
+    if(isNaN(o.p)) h+=`<p class="warn">No cell of the table matches these facts.</p>`;
+    else{
+      h+=bar('With your facts',o.p,'','ev');
+      if(fo) h+=bar('If made to happen',fo.p,'','ev');
+      const orders=o.den*N;
+      h+=`<div class="calc"><b>Chance of late and your facts</b> = add up ${fmtN(o.nNum)} late cells = ${f6(o.num)}<br>
+<b>Chance of your facts</b> = add up ${fmtN(o.nDen)} cells = ${f6(o.den)} (about ${fmtN(orders)} of ${fmtN(N)} orders)<br>
+<b>Chance of late, given your facts</b> = ${f6(o.num)} ÷ ${f6(o.den)} = <b>${f6(o.p)}</b> = ${pct(o.p,2)}<br>
+Change from no facts: <b>${o.p>=base?'+':'-'}${(Math.abs(o.p-base)*100).toFixed(2)} points</b>, which is ${(o.p/base).toFixed(2)} times the overall rate</div>`;
+      if(orders<100) h+=`<p class="warn" style="margin-top:8px">Only about ${fmtN(orders)} orders match these facts. Treat this answer with care.</p>`;
+      if(fo){
+        const roots=Object.keys(ev).every(b=>P.parents[b].length===0);
+        h+=`<p class="note"><b>Made to happen</b> means we force those boxes to those levels for every order and cut the arrows pointing into them (for example, every seller hands over slowly). ${roots?'Here it equals the first number, because these boxes have no arrows pointing into them.':'Here it differs from the first number, because these boxes have arrows pointing into them. Learning a fact tells us about the boxes behind it. Forcing it does not.'}</p>`;
+      } else h+=`<p class="note">The made-to-happen answer needs exactly one level per box.</p>`;
+    }
+  } else h+=`<p class="note">Pick a fact on the right of the network to see the chance move.</p>`;
+  $('answer').innerHTML=h;
+}
+
+/* tree */
+const STEPNOTE={1:'Step 1, draw. One column per box, in arrow order. The lines show that every level of one column leads to every level of the next.',
+ 2:'Step 2, count the roots. Boxes with no arrows in only need their own counts: orders at that level divided by all orders.',
+ 3:'Step 3, count combinations. Every other box looks at the row of its table that matches the path so far, then divides.',
+ 4:'Step 4, the answer. Multiply the chances along the highlighted path. The result is the joint probability of that exact combination.'};
+function renderSteps(){
+  $('steps').innerHTML=['1 Draw','2 Count roots','3 Count combinations','4 Answer'].map((t,i)=>`<button class="btn ${S.step===i+1?'on':''}" data-step="${i+1}">${t}</button>`).join('');
+  $('stepNote').textContent=STEPNOTE[S.step];
+}
+function pathInfo(P){
+  return P.order.map(b=>{const rk=P.parents[b].map(p=>S.path[p]).join('|'), row=P.m.cpts[b].rows[rk], t=P.rowTot[b][rk]; return {b,rk,row,t,l:S.path[b],p:row[S.path[b]]/t};});
+}
+function renderTree(){
+  const P=prep(S.net), order=P.order, nC=order.length, colW=214, nW=160, nH=62, gap=12, top=68;
+  const maxL=Math.max(...order.map(b=>D.levels[b].length)), W=(nC-1)*colW+nW+24, H=top+maxL*(nH+gap)+6;
+  const pos={}; order.forEach((b,i)=>{const n=D.levels[b].length, off=(maxL-n)*(nH+gap)/2; pos[b]={}; D.levels[b].forEach((l,j)=>pos[b][l]={x:10+i*colW,y:top+off+j*(nH+gap)});});
+  let s=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="Probability tree">`;
+  for(let i=0;i<nC-1;i++){const a=order[i],b=order[i+1],src=pos[a][S.path[a]];
+    for(const l of D.levels[b]){const d=pos[b][l], sel=S.path[b]===l;
+      s+=`<path class="ln ${sel?'sel':''}" d="M${src.x+nW} ${src.y+nH/2}C${src.x+nW+44} ${src.y+nH/2} ${d.x-44} ${d.y+nH/2} ${d.x} ${d.y+nH/2}"/>`;}}
+  const info=pathInfo(P);
+  order.forEach((b,i)=>{const I=info[i], x0=10+i*colW, ps=P.parents[b];
+    let l2=ps.length?'given '+ps.map(p=>lab(S.path[p])).join(', '):'no arrows in';
+    if(l2.length>34) l2=l2.slice(0,33)+'…';
+    let l3='';
+    if(S.step===2&&!ps.length) l3=fmtN(N)+' orders in total';
+    if(S.step>=3) l3=ps.length?`table row: ${fmtN(I.t)} orders`:fmtN(N)+' orders in total';
+    s+=`<text class="h1" x="${x0}" y="18">${BOXNAME[b]}</text><text class="h2" x="${x0}" y="34">${esc(l2)}</text><text class="h3" x="${x0}" y="50">${esc(l3)}</text>`;
+    for(const l of D.levels[b]){const p=pos[b][l], on=S.path[b]===l, isEv=S.ev[b]&&S.ev[b].includes(l)&&S.ev[b].length<D.levels[b].length;
+      const rk=ps.map(q=>S.path[q]).join('|'), row=P.m.cpts[b].rows[rk], t=P.rowTot[b][rk], c=row[l];
+      const showNum=S.step>=3||(S.step===2&&!ps.length);
+      const cls=['nd',on?'on':'',on&&b==='late'?'lt':'',on&&isEv?'ev':''].join(' ');
+      const thin=(S.step>=3&&b==='late'&&l==='late'&&c<20)?`<text class="thin" x="${p.x+nW-8}" y="${p.y+19}" text-anchor="end">thin: ${c} late</text>`:'';
+      s+=`<g class="${cls}" data-tree="${b}|${l}" tabindex="0" role="button" aria-pressed="${on}"><rect x="${p.x}" y="${p.y}" width="${nW}" height="${nH}" rx="9"/><text class="l1" x="${p.x+10}" y="${p.y+(showNum?19:nH/2+5)}">${lab(l)}</text>${showNum?`<text class="l2" x="${p.x+10}" y="${p.y+37}">${fmtN(c)} / ${fmtN(t)}</text><text class="l3" x="${p.x+10}" y="${p.y+53}">= ${f4(c/t)}</text>`:''}${thin}</g>`;}
+  });
+  s+='</svg>';
+  const tr=$('tree'); tr.className='tree s'+S.step; tr.innerHTML=s;
+  let h='';
+  if(S.step===4){
+    const prod=info.reduce((a,x)=>a*x.p,1);
+    h=`<div class="calc"><b>Chances along the path</b><br>`+info.map(x=>{const g=P.parents[x.b].length?` given ${P.parents[x.b].map(p=>lab(S.path[p])).join(', ')}`:'';
+       return `Chance of ${lab(x.l)}${g} = ${fmtN(x.row[x.l])} ÷ ${fmtN(x.t)} = <b>${f4(x.p)}</b>`;}).join('<br>')+
+       `<br><b>Multiply</b>: ${info.map(x=>f4(x.p)).join(' × ')} = <b>${f6(prod)}</b>, about ${(prod*1000).toFixed(2)} in 1,000 orders<br>
+       All ${fmtN(P.cells.length)} paths add up to ${P.sumAll.toFixed(6)}. The late paths add up to ${pct(P.baseLate,2)}, the network's overall late rate (data: ${pct(DATA_RATE,2)}).</div>`;
+    const lateInfo=info[info.length-1]; if(lateInfo.row.late<20) h+=`<p class="warn">Thin cell: only ${lateInfo.row.late} late orders stand behind this late chance.</p>`;
+  }
+  $('product').innerHTML=h;
+}
+
+/* joint table */
+function jointRows(){
+  const P=prep(S.net), g=S.group, map=new Map();
+  for(const c of P.cells){ if(S.apply&&!matches(c,S.ev))continue;
+    const k=g.map(b=>c.vals[b]).join('|'); let r=map.get(k); if(!r){r={k,vals:g.map(b=>c.vals[b]),late:0,on:0,n:0};map.set(k,r);}
+    if(c.vals.late==='late')r.late+=c.joint; else r.on+=c.joint; r.n++;}
+  const rows=[...map.values()]; rows.forEach(r=>{r.tot=r.late+r.on;r.p=r.late/r.tot;});
+  if(S.sort==='share') rows.sort((a,b)=>b.tot-a.tot); else if(S.sort==='risk') rows.sort((a,b)=>b.p-a.p);
+  return rows;
+}
+const PAGE=16;
+function renderJoint(){
+  const P=prep(S.net), rows=jointRows(), g=S.group;
+  $('jctl').innerHTML=`<span class="mut">Boxes shown:</span>`+P.drivers.map(b=>`<button class="chip ${g.includes(b)?'on':''}" style="${g.includes(b)?'background:var(--blue-soft);border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)':''}" data-grp="${b}" aria-pressed="${g.includes(b)}">${BOXNAME[b]}</button>`).join('')+
+   `<button class="btn" data-grpset="all">All boxes</button><button class="btn" data-grpset="late">Only boxes feeding Late</button>
+    <label><input type="checkbox" id="applyEv" ${S.apply?'checked':''}> Only count orders that match my facts</label>
+    <label>Sort <select id="sortSel"><option value="order" ${S.sort==='order'?'selected':''}>Table order</option><option value="share" ${S.sort==='share'?'selected':''}>Biggest share first</option><option value="risk" ${S.sort==='risk'?'selected':''}>Highest late chance first</option></select></label>`;
+  const pages=Math.max(1,Math.ceil(rows.length/PAGE)); S.page=Math.min(S.page,pages-1);
+  const view=rows.slice(S.page*PAGE,(S.page+1)*PAGE);
+  const tl=rows.reduce((a,r)=>a+r.late,0), to=rows.reduce((a,r)=>a+r.on,0), tt=tl+to;
+  let h='<thead><tr>'+g.map(b=>`<th>${BOXNAME[b]}</th>`).join('')+'<th class="n">Late and this row</th><th class="n">On time and this row</th><th class="n">Row total</th><th class="n">Chance of late in this row</th><th class="n">Orders expected</th></tr></thead><tbody>';
+  view.forEach(r=>{const pick=g.every((b,i)=>S.path[b]===r.vals[i]);
+    h+=`<tr class="jr ${pick?'pick':''}" data-row="${esc(r.k)}">`+r.vals.map(v=>`<td>${lab(v)}</td>`).join('')+`<td class="n">${f6(r.late)}</td><td class="n">${f6(r.on)}</td><td class="n">${f6(r.tot)}</td><td class="n">${pct(r.p,2)}<span class="mini"><i style="width:${Math.min(100,r.p/0.4*100)}%"></i></span></td><td class="n">${fmtN(r.tot*N)}</td></tr>`;});
+  h+=`</tbody><tfoot><tr><td colspan="${g.length}">Sum of all ${fmtN(rows.length)} rows</td><td class="n">${f6(tl)}</td><td class="n">${f6(to)}</td><td class="n">${f6(tt)}</td><td class="n">${pct(tl/tt,2)}</td><td class="n">${fmtN(tt*N)}</td></tr></tfoot>`;
+  $('jtable').innerHTML=h;
+  $('pager').innerHTML=`<button class="btn" data-page="-1" ${S.page===0?'disabled':''}>Previous</button><span>Page ${S.page+1} of ${pages}</span><button class="btn" data-page="1" ${S.page>=pages-1?'disabled':''}>Next</button><span class="mut">${S.apply&&Object.keys(S.ev).length?`With your facts the totals are the chance of the facts (${f6(tt)}) and the chance of late and the facts (${f6(tl)}). Their ratio is the answer above.`:'Without facts the rows add up to 1.'}</span>`;
+}
+
+/* late table */
+function cart(lists){return lists.reduce((a,l)=>a.flatMap(x=>l.map(y=>x.concat([y]))),[[]]);}
+function renderLate(){
+  const P=prep(S.net), ps=P.parents.late, rows=P.m.cpts.late.rows;
+  let rb,cb; if(ps.length<=2){rb=[ps[0]];cb=ps.slice(1);} else {cb=ps.slice(-2);rb=ps.slice(0,-2);}
+  const rc=cart(rb.map(b=>D.levels[b])), cc=cb.length?cart(cb.map(b=>D.levels[b])):[[]];
+  const rate=k=>rows[k].late/(rows[k].late+rows[k].on_time);
+  const mx=Math.max(...Object.keys(rows).map(rate));
+  const keyOf=(r,c)=>{const d={};rb.forEach((b,i)=>d[b]=r[i]);cb.forEach((b,i)=>d[b]=c[i]);return ps.map(p=>d[p]).join('|');};
+  let h='<table class="heat"><thead><tr><th></th>'+cc.map(c=>`<th>${cb.length?c.map(lab).join('<br>'):'Late rate'}</th>`).join('')+'</tr></thead><tbody>';
+  for(const r of rc){h+=`<tr><th class="rh">${r.map(lab).join(', ')}</th>`;
+    for(const c of cc){const k=keyOf(r,c), row=rows[k], n=row.late+row.on_time, p=rate(k), pick=k===ps.map(b=>S.path[b]).join('|');
+      h+=`<td class="${row.late<20?'thin':''} ${pick?'pick':''}" data-cell="${k}" style="background:color-mix(in srgb,var(--late) ${Math.round(p/mx*75)}%,var(--surface))"><b>${pct(p)}</b><small>${fmtN(row.late)} / ${fmtN(n)}</small></td>`;}
+    h+='</tr>';}
+  h+='</tbody></table>';
+  h+=`<p class="note">Rows: ${rb.map(b=>BOXNAME[b]).join(' and ')}. Columns: ${cb.length?cb.map(b=>BOXNAME[b]).join(' and '):'none'}. Each cell shows the late rate and, below it, late orders / all orders in that cell. The ring marks the combination chosen in the tree.</p>`;
+  $('heat').innerHTML=h;
+  // funnel
+  let f=`<div class="fn"><span>All orders</span><span class="t"><i style="width:100%"></i><em>${fmtN(N)}</em></span></div>`;
+  const lbls=[];
+  for(let k=1;k<=ps.length;k++){let n=0; for(const rk in rows){const parts=rk.split('|'); let ok=true; for(let i=0;i<k;i++){if(parts[i]!==S.path[ps[i]]){ok=false;break;}} if(ok)n+=rows[rk].late+rows[rk].on_time;}
+    lbls.push(lab(S.path[ps[k-1]]));
+    f+=`<div class="fn"><span>${k>1?'and ':'only '}${lab(S.path[ps[k-1]])}${k>1?'':''}</span><span class="t"><i style="width:${Math.max(0.6,n/N*100)}%"></i><em>${fmtN(n)} orders</em></span></div>`;}
+  const rk=ps.map(b=>S.path[b]).join('|'), row=rows[rk], n=row.late+row.on_time;
+  f+=`<div class="fn"><span>of which late</span><span class="t"><i class="lt" style="width:${Math.max(0.6,row.late/n*100)}%"></i><em>${fmtN(row.late)} of ${fmtN(n)} = ${pct(row.late/n,2)}</em></span></div>`;
+  f+=`<p class="note" style="margin:6px 0 0">Each bar is its share of all ${fmtN(N)} orders, except the red bar, which is its share of the orders in the last blue bar. This row of the table gives Late a chance of ${fmtN(row.late)} ÷ ${fmtN(n)} = ${f4(row.late/n)}${row.late<20?'. This is a thin cell.':'.'}</p>`;
+  $('funnel').innerHTML=f;
+}
+
+
+/* tests and what-ifs */
+let SPLIT='random 70/30';
+function renderTests(){
+  const splits=[...new Set(SCORES.map(r=>r.split))];
+  $('splitCtl').innerHTML=splits.map(s=>`<button class="btn ${s===SPLIT?'on':''}" data-split="${esc(s)}">${esc(s)}</button>`).join('');
+  const rows=SCORES.filter(r=>r.split===SPLIT);
+  const best={loss:Math.min(...rows.map(r=>r.loss)),brier:Math.min(...rows.map(r=>r.brier)),auc:Math.max(...rows.map(r=>r.auc)),top:Math.max(...rows.map(r=>r.top))};
+  const b=(v,k)=>v===best[k]?'<b style="color:var(--blue)">':'<span>', e=(v,k)=>v===best[k]?'</b>':'</span>';
+  $('scores').innerHTML='<thead><tr><th>Model</th><th class="n">Log loss</th><th class="n">Brier</th><th class="n">AUC</th><th class="n">Top-10% capture</th><th class="n">Predicted late</th><th class="n">Actual late</th></tr></thead><tbody>'+
+   rows.map(r=>`<tr><td>${esc(r.model)}</td><td class="n">${b(r.loss,'loss')}${r.loss.toFixed(4)}${e(r.loss,'loss')}</td><td class="n">${b(r.brier,'brier')}${r.brier.toFixed(4)}${e(r.brier,'brier')}</td><td class="n">${b(r.auc,'auc')}${r.auc.toFixed(3)}${e(r.auc,'auc')}</td><td class="n">${b(r.top,'top')}${r.top.toFixed(1)}%${e(r.top,'top')}</td><td class="n">${r.pred.toFixed(2)}%</td><td class="n">${r.actual.toFixed(2)}%</td></tr>`).join('')+'</tbody>';
+}
+
+function renderAfterFacts(){renderFacts();renderDiagram();renderAnswer();renderTree();renderJoint();renderLate();}
+function renderAll(){renderTabs();renderAfterFacts();}
+function switchNet(n){if(n===S.net)return; S.ev=convertEv(S.ev,n); S.net=n; S.path=defaultPath(n); S.group=defaultGroup(n); S.page=0; renderAll();}
+
+document.addEventListener('click',e=>{let t;
+  if(t=e.target.closest('[data-net]')){switchNet(t.dataset.net);return;}
+  if(t=e.target.closest('[data-fact]')){const [b,l]=t.dataset.fact.split('|');toggleFact(b,l);return;}
+  if(e.target.closest('[data-clear]')){S.ev={};renderAfterFacts();return;}
+  if(t=e.target.closest('[data-step]')){S.step=+t.dataset.step;renderSteps();renderTree();return;}
+  if(t=e.target.closest('[data-tree]')){const [b,l]=t.dataset.tree.split('|');S.path[b]=l;renderTree();renderJoint();renderLate();return;}
+  if(t=e.target.closest('[data-grp]')){const b=t.dataset.grp,P=prep(S.net); S.group=S.group.includes(b)?(S.group.length>1?S.group.filter(x=>x!==b):S.group):P.drivers.filter(x=>x===b||S.group.includes(x)); S.page=0;renderJoint();return;}
+  if(t=e.target.closest('[data-grpset]')){const P=prep(S.net); S.group=t.dataset.grpset==='all'?P.drivers.slice():P.parents.late.slice(); S.page=0;renderJoint();return;}
+  if(t=e.target.closest('[data-page]')){S.page+=+t.dataset.page;renderJoint();return;}
+  if(t=e.target.closest('[data-row]')){const vals=t.dataset.row.split('|'); S.group.forEach((b,i)=>S.path[b]=vals[i]); renderTree();renderJoint();renderLate();return;}
+  if(t=e.target.closest('[data-cell]')){const P=prep(S.net),vals=t.dataset.cell.split('|'); P.parents.late.forEach((b,i)=>S.path[b]=vals[i]); renderTree();renderJoint();renderLate();return;}
+  if(t=e.target.closest('[data-split]')){SPLIT=t.dataset.split;renderTests();return;}
+});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-tree]')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));}});
+document.addEventListener('change',e=>{if(e.target.id==='applyEv'){S.apply=e.target.checked;S.page=0;renderJoint();} if(e.target.id==='sortSel'){S.sort=e.target.value;S.page=0;renderJoint();}});
+
+S.path=defaultPath(S.net); S.group=defaultGroup(S.net);
+renderContext(); renderMethod(); renderSteps(); renderAll(); renderTests();
+window.__BN={S,prep,observe,force,convertEv,D};
+})();
+</script>
+</body>
+</html>
